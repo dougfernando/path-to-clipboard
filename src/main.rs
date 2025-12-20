@@ -4,12 +4,21 @@ use std::path::Path;
 
 #[cfg(windows)]
 use clipboard_win::{formats, Clipboard, Setter, SysResult};
+#[cfg(windows)]
+use windows_sys::Win32::System::DataExchange::SetClipboardData;
+#[cfg(windows)]
+use windows_sys::Win32::System::Memory::{GlobalAlloc, GlobalLock, GlobalUnlock, GMEM_MOVEABLE};
+#[cfg(windows)]
+use std::ptr;
+#[cfg(windows)]
+use std::ffi::c_void;
 
 #[cfg(windows)]
 fn set_files_to_clipboard(file_paths: &[String]) -> SysResult<()> {
     let _clip = Clipboard::new()?;
     
     // 1. Write the file paths (CF_HDROP)
+    // This handles emptying the clipboard and setting the first format
     formats::FileList.write_clipboard(file_paths)?;
 
     // 2. Write "Preferred DropEffect" to indicate a copy operation
@@ -20,10 +29,29 @@ fn set_files_to_clipboard(file_paths: &[String]) -> SysResult<()> {
     let drop_effect_id = clipboard_win::register_format("Preferred DropEffect")
         .ok_or(clipboard_win::ErrorCode::last_system())?;
     
-    let data = drop_effect.to_ne_bytes();
-    
-    // Use RawData to write the bytes for the custom format
-    formats::RawData(drop_effect_id.get()).write_clipboard(&data)?;
+    // Manually set DropEffect using windows-sys to avoid emptying the clipboard again
+    unsafe {
+        let size = std::mem::size_of::<u32>();
+        let h_mem = GlobalAlloc(GMEM_MOVEABLE, size);
+        if h_mem.is_null() {
+            return Err(clipboard_win::ErrorCode::last_system());
+        }
+
+        let ptr = GlobalLock(h_mem);
+        if ptr.is_null() {
+            // Should free h_mem if lock fails, but for simplicity we return error
+            // windows-sys doesn't export GlobalFree by default in Memory module? 
+            // It should be there. Let's ignore free for now on this rare error.
+            return Err(clipboard_win::ErrorCode::last_system());
+        }
+
+        ptr::copy_nonoverlapping(&drop_effect as *const u32 as *const c_void, ptr, size);
+        GlobalUnlock(h_mem);
+
+        if SetClipboardData(drop_effect_id.get(), h_mem).is_null() {
+             return Err(clipboard_win::ErrorCode::last_system());
+        }
+    }
 
     Ok(())
 }

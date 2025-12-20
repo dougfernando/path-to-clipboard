@@ -5,3 +5,4 @@ edition = "2021"
 
 [dependencies]
 clipboard-win = { version = "5.4.1", features = ["std"] }
+windows-sys = { version = "0.61.2", features = ["Win32_System_DataExchange", "Win32_Foundation", "Win32_System_Memory", "Win32_System_SystemServices"] }
