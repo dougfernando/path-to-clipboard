@@ -18,8 +18,10 @@ Windows' `CF_HDROP` clipboard format (used for file lists) requires **absolute, 
 The updated version:
 1. **Validates file existence** - Checks that each file exists before attempting to copy
 2. **Converts to absolute paths** - Uses `fs::canonicalize()` to convert all paths to fully-qualified absolute paths
-3. **Validates Unicode** - Ensures paths can be properly represented as strings
-4. **Handles errors gracefully** - Provides clear error messages for missing files or invalid paths
+3. **Strips UNC prefixes** - Removes `\\?\` prefixes that can confuse some Windows applications (like Explorer)
+4. **Sets Preferred DropEffect** - Explicitly marks the clipboard content as a "Copy" operation so Windows Explorer accepts the paste action
+5. **Validates Unicode** - Ensures paths can be properly represented as strings
+6. **Handles errors gracefully** - Provides clear error messages for missing files or invalid paths
 
 ## Requirements
 
@@ -65,8 +67,10 @@ cargo build --release --target x86_64-pc-windows-gnu
 1. Takes file paths as command-line arguments
 2. Validates each file exists
 3. Converts each path to an absolute path using `std::fs::canonicalize()`
-4. Writes the absolute paths to the Windows clipboard using the `CF_HDROP` format
-5. Applications can now recognize the clipboard content as actual file references
+4. Cleans the path by removing UNC prefixes (e.g., `\\?\`) which ensures compatibility with Windows Explorer
+5. Writes the absolute paths to the Windows clipboard using the `CF_HDROP` format
+6. Sets the `Preferred DropEffect` clipboard format to `DROPEFFECT_COPY`
+7. Applications can now recognize the clipboard content as actual file references and Explorer accepts the paste action
 
 ## Technical Details
 
